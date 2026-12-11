@@ -20,6 +20,7 @@ Each file here is a copy of upstream's (Autoware 1.5.0) with the changed lines m
 | `goal_planner.param.yaml` | final project (team 3): `goal_search_interval` 0.5, `max_lateral_offset` 0.3, `lateral_offset_interval` 0.1, `margin_from_boundary` 0.05, `lane_departure_check_expansion_margin` 0.0, `parking_policy` right_side | with the stock margins no goal candidate fits in a 1 m lane (TA deck, Appendix A.3); the final's bay is entered with a slight right turn |
 | `static_obstacle_avoidance.param.yaml` | final project (team 3): copy of `autoware_launch`'s; unknown `soft_margin` 0.1, `hard_margin` 0.05, drivable bound margins 0.05, `nominal_avoidance_speed` 1.0 | the stock margins leave no room to shift in a 1 m lane (TA deck, Appendix A.4); obstacle more than 20 m before the goal (`object_check_goal_distance`) |
 | `obstacle_stop.param.yaml` | final project (team 3): `lateral_margin.nominal.unknown` 0.3 -> 0.02 | lets the shifted path pass the box instead of stopping |
+| `stop_line.param.yaml` | final project (team 3): copy of `autoware_launch`'s; `stop_duration_sec` 1.0 -> 3.0 | the parking challenge stops at a stop line in the bay and must "wait a few seconds" before continuing (handout slide 5) |
 
 **Copies to tune.** `obstacle_stop.param.yaml` and `obstacle_slow_down.param.yaml`
 are byte-for-byte copies of upstream's (Autoware 1.5.0, 2026-11-23), and
