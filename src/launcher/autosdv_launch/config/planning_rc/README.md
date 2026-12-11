@@ -17,6 +17,9 @@ Each file here is a copy of upstream's (Autoware 1.5.0) with the changed lines m
 | `path_optimizer.param.yaml` | `enable_outside_drivable_area_stop` true -> false | a lap's path wraps round the loop; the drivable-area check misjudges it and holds the car at 0 m/s at the start. The lanes, the speed limit and the transmitter remain |
 | `trajectory_checker.param.yaml` | curvature 1.0 -> 1.2 | the car turns at 0.88 m radius (curvature 1.14); 1.0 rejects curves it can drive |
 | `velocity_smoother.param.yaml` | `sparse_min_interval_distance` 4.0 -> 0.5 | far ahead of the car the smoother resamples the path every 4 m; on a 0.9 m-radius U-turn the chords meet at a corner the planning validator rejects (relative angle > 2.0 rad), and the MRM stops the car before the turn. 0.5 drives it (RC planning sim, final-project example map, 2026-12-08) |
+| `goal_planner.param.yaml` | final project (team 3): `goal_search_interval` 0.5, `max_lateral_offset` 0.3, `lateral_offset_interval` 0.1, `margin_from_boundary` 0.05, `lane_departure_check_expansion_margin` 0.0, `parking_policy` right_side | with the stock margins no goal candidate fits in a 1 m lane (TA deck, Appendix A.3); the final's bay is entered with a slight right turn |
+| `static_obstacle_avoidance.param.yaml` | final project (team 3): copy of `autoware_launch`'s; unknown `soft_margin` 0.1, `hard_margin` 0.05, drivable bound margins 0.05, `nominal_avoidance_speed` 1.0 | the stock margins leave no room to shift in a 1 m lane (TA deck, Appendix A.4); obstacle more than 20 m before the goal (`object_check_goal_distance`) |
+| `obstacle_stop.param.yaml` | final project (team 3): `lateral_margin.nominal.unknown` 0.3 -> 0.02 | lets the shifted path pass the box instead of stopping |
 
 **Copies to tune.** `obstacle_stop.param.yaml` and `obstacle_slow_down.param.yaml`
 are byte-for-byte copies of upstream's (Autoware 1.5.0, 2026-11-23), and
