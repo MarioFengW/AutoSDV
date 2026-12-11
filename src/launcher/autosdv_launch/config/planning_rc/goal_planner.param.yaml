@@ -15,15 +15,15 @@
         minimum_weighted_distance:
           lateral_weight: 40.0
         prioritize_goals_before_objects: true
-        parking_policy: "left_side" # "left_side" or "right_side"
+        parking_policy: "right_side"  # AutoSDV rc: left_side -> right_side, the final's bay is entered with a slight right turn
         forward_goal_search_length: 40.0
         backward_goal_search_length: 20.0
-        goal_search_interval: 2.0
+        goal_search_interval: 0.5  # AutoSDV rc: 2.0 -> 0.5, final parking (TA deck A.3)
         longitudinal_margin: 3.0
-        max_lateral_offset: 1.0
-        lateral_offset_interval: 0.5
+        max_lateral_offset: 0.3  # AutoSDV rc: 1.0 -> 0.3, a 1 m lane
+        lateral_offset_interval: 0.1  # AutoSDV rc: 0.5 -> 0.1
         ignore_distance_from_lane_start: 0.0
-        margin_from_boundary: 0.75
+        margin_from_boundary: 0.05  # AutoSDV rc: 0.75 -> 0.05, no candidate fits in 1 m otherwise
         high_curvature_threshold: 0.1
         bus_stop_area:
           use_bus_stop_area: false
@@ -68,7 +68,7 @@
         stopping_distance_buffer: 2.0
         path_priority: "efficient_path" # "efficient_path" or "close_goal"
         efficient_path_order: ["SHIFT", "ARC_FORWARD", "ARC_BACKWARD"] # only lane based pull over(exclude freespace parking)
-        lane_departure_check_expansion_margin: 0.2
+        lane_departure_check_expansion_margin: 0.0  # AutoSDV rc: 0.2 -> 0.0
 
         # shift parking
         shift_parking:
