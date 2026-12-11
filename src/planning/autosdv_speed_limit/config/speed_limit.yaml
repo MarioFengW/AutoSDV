@@ -8,4 +8,5 @@
 #
 # On each lanelet the car drives at no more than the lower of this limit and the
 # lanelet's own speed_limit (set in Vector Map Builder).
-max_speed_kmh: 7.0
+# Final project (team 3): 7.2 = the 2 m/s peak of segment 4; the lanelets set 3.6 elsewhere.
+max_speed_kmh: 7.2
