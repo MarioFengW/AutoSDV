@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Generate final/map/lanelet2_map.osm for the final project (Option 2, corridor).
+
+The route follows the handout (Final challenge, slides 4-8), mirrored onto our
+map of rosbag2_2026_12_11-16_58_43 (map frame = GLIM frame, metres):
+
+  1 parking   start (15, 0) heading -x; slight right turn into the parking strip
+              (y 0..2), stop line inside it, slight left turn back out
+  2 U-turn    left turn into the elevator spur (x -5.7..-4.0), U-turn inside the
+              4 x 4 m room in front of the elevators (around (-5.6, -10)), back up
+              the spur; start and end of the segment at the same place
+  3 obstacle  north along x ~ -5..-6, y 0..23.6 (widest at y 11-14)
+  4 speed     right turn into the top corridor (y ~25.6), speed bump at x ~4.2
+              (IMU: two hits at x 4.0 and 4.5), 1 m/s until past it, then 2 m/s
+
+Usage:  python3 final/make_lanelet2.py [--plot PNG]     (from the repo root)
+The geometry numbers below were measured on final/map/pointcloud_map.pcd; see
+final/README or the commit message for how.
+"""
+import argparse
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+MAP_DIR = ROOT / 'final' / 'map'
+TRAJ = ROOT / 'final' / 'glim' / 'traj_lidar.txt'
+LIDAR_HEIGHT = 0.276          # LiDAR above the floor, from the drive
+MIN_RADIUS = 1.4              # car C turns at ~1.3 m; never ask for less
+
+# ---------------------------------------------------------------- geometry
+def line(a, b, step=0.25):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    n = max(2, int(math.ceil(np.linalg.norm(b - a) / step)) + 1)
+    return np.linspace(a, b, n)
+
+
+def shift(a, b, axis, step=0.25):
+    """Cosine lane shift from a to b, advancing along `axis` (0 = x, 1 = y)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    n = max(3, int(math.ceil(abs(b[axis] - a[axis]) / step)) + 1)
+    s = np.linspace(0, 1, n)
+    w = (1 - np.cos(np.pi * s)) / 2
+    p = np.outer(1 - w, a) + np.outer(w, b)
+    p[:, axis] = a[axis] + (b[axis] - a[axis]) * s
+    return p
+
+
+class Turtle:
+    """Arcs and straights from a pose; heading in radians, left turn positive."""
+    def __init__(self, x, y, th):
+        self.p = [(x, y)]
+        self.x, self.y, self.th = x, y, th
+
+    def straight(self, d, step=0.25):
+        n = max(1, int(math.ceil(d / step)))
+        for i in range(1, n + 1):
+            self.p.append((self.x + d * i / n * math.cos(self.th),
+                           self.y + d * i / n * math.sin(self.th)))
+        self.x, self.y = self.p[-1]
+        return self
+
+    def arc(self, r, ang, step=0.2):
+        """ang > 0 turns left, < 0 right."""
+        sgn = 1 if ang > 0 else -1
+        cx = self.x - sgn * r * math.sin(self.th)
+        cy = self.y + sgn * r * math.cos(self.th)
+        a0 = math.atan2(self.y - cy, self.x - cx)
+        n = max(2, int(math.ceil(abs(ang) * r / step)))
+        for i in range(1, n + 1):
+            a = a0 + ang * i / n
+            self.p.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        self.x, self.y = self.p[-1]
+        self.th += ang
+        return self
+
+    def pts(self):
+        return np.array(self.p)
+
+
+def curvature(P):
+    d1 = np.gradient(P, axis=0)
+    d2 = np.gradient(d1, axis=0)
+    num = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+    den = np.linalg.norm(d1, axis=1) ** 3 + 1e-12
+    return np.abs(num / den)
+
+
+def normals(P):
+    d = np.gradient(P, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None] + 1e-12
+    return np.c_[-d[:, 1], d[:, 0]]          # left-hand normal
+
+
+# ---------------------------------------------------------------- the route
+X0 = -4.85            # spur centreline, shared by the way in and the way out
+Y_SPUR = -2.1         # spur entrance: start and end of segment 2
+YL = -0.3             # segment 1 driving line (south half of the corridor)
+YP = 1.0              # parking line, middle of the parking strip y 0..2
+YT = 25.6             # top corridor centreline
+X_BUMP = 4.2
+X_END = 19.5          # goal of segment 4
+
+
+def bulb():
+    """U-turn in the room: in at X0 heading -y, out at X0 heading +y.
+
+    Left arc (toward the open east side), a long right arc round the room,
+    then a left arc back onto X0. Parameters picked by clearance search."""
+    a, R, r, ys = BULB
+    t = Turtle(X0, ys, -math.pi / 2)
+    t.arc(r, math.radians(a)).arc(R, -math.radians(180 + a + BULB_B))
+    t.arc(r, math.radians(BULB_B))
+    return t
+
+
+def bulb_b(a, R, r, ys):
+    """Solve the exit arc angle b so the bulb ends on x = X0."""
+    def xend(b):
+        t = Turtle(X0, ys, -math.pi / 2)
+        t.arc(r, math.radians(a)).arc(R, -math.radians(180 + a + b)).arc(r, math.radians(b))
+        return t.x - X0
+    lo, hi = 0.0, 170.0
+    if xend(lo) * xend(hi) > 0:
+        return None
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        if xend(lo) * xend(mid) <= 0:
+            hi = mid
+        else:
+            lo = mid
+    return (lo + hi) / 2
+
+
+def left_corridor():
+    """Segment 3 centreline: clamped spline through the measured free-space middles."""
+    from scipy.interpolate import CubicSpline
+    ky = np.array([Y_SPUR, 1.5, 4.0, 7.0, 9.5, 12.5, 15.5, 17.75, 20.5, 23.6])
+    kx = np.array([X0, -5.02, -4.95, -5.12, -5.62, -5.75, -5.95, -6.15, -6.05, -5.95])
+    cs = CubicSpline(ky, kx, bc_type=((1, 0.0), (1, 0.0)))
+    y = np.linspace(Y_SPUR, 23.6, int((23.6 - Y_SPUR) / 0.25) + 1)
+    return np.c_[cs(y), y]
+
+
+BULB = None
+BULB_B = None
+
+
+def route(S):
+    """Ordered lanelets: (name, centreline, speed km/h, extra)."""
+    L = []
+    L.append(('1a approach', line((16.5, YL), (13.5, YL)), 3.6, {}))
+    L.append(('1b into parking', shift((13.5, YL), (9.5, YP), 0), 2.5, {}))
+    L.append(('1c parking', line((9.5, YP), (7.0, YP)), 2.5, {'stop_x': 7.6}))
+    L.append(('1d out of parking', shift((7.0, YP), (3.0, YL), 0), 2.5, {}))
+    rc = 1.8
+    L.append(('1e to corner', line((3.0, YL), (X0 + rc, YL)), 3.6, {}))
+    c1 = Turtle(X0 + rc, YL, math.pi).arc(rc, math.pi / 2).pts()
+    c1[-1] = (X0, YL - rc)
+    L.append(('1f corner left', c1, 3.6, {'turn': 'left'}))
+    ys = BULB[3]
+    L.append(('2a spur in', line((X0, YL - rc), (X0, ys)), 3.6, {}))
+    b = bulb().pts()
+    b[-1, 0] = X0
+    L.append(('2b U-turn', b, 3.6, {'turn': 'right'}))
+    L.append(('2c spur out', line(b[-1], (X0, YL - rc)), 3.6, {}))
+    lc = left_corridor()
+    lc[0] = (X0, YL - rc)
+    L.append(('3 obstacle corridor', lc, 3.6, {'wide': True}))
+    rc2 = YT - 23.6
+    c2 = Turtle(lc[-1, 0], 23.6, math.pi / 2).arc(rc2, -math.pi / 2).pts()
+    L.append(('3d corner right', c2, 3.6, {'turn': 'right'}))
+    x4 = c2[-1, 0]
+    L.append(('4a bump', line((x4, YT), (X_BUMP + 1.3, YT)), 3.6, {}))
+    L.append(('4b fast', line((X_BUMP + 1.3, YT), (X_END - 4.0, YT)), 7.2, {}))
+    L.append(('4c slow down', line((X_END - 4.0, YT), (X_END + 1.5, YT)), 3.6, {}))
+    return L
+
+
+# ---------------------------------------------------------------- map data
+def load_map():
+    raw = (MAP_DIR / 'pointcloud_map.pcd').read_bytes()
+    h = raw.index(b'DATA binary\n') + 12
+    M = np.frombuffer(raw[h:], dtype='<f4').reshape(-1, 4).astype(float)
+    T = np.loadtxt(TRAJ)
+    from scipy.spatial import cKDTree
+    tt = cKDTree(T[:, 1:3])
+    _, ip = tt.query(M[:, :2])
+    hz = M[:, 2] - (T[ip, 3] - LIDAR_HEIGHT)
+    S = M[(hz > 0.25) & (hz < 1.8), :2]          # walls, pillars, furniture
+    return S, cKDTree(S), T, tt
+
+
+def floor_z(T, tt, xy):
+    _, i = tt.query(xy)
+    return T[i, 3] - LIDAR_HEIGHT
+
+
+def pick_bulb(Stree):
+    """Search the U-turn shape that keeps the most room to the walls."""
+    best = None
+    for ys in np.arange(-8.6, -7.4, 0.2):
+        for a in range(0, 61, 5):
+            for R in np.arange(MIN_RADIUS, 1.81, 0.05):
+                for r in np.arange(MIN_RADIUS, 2.61, 0.2):
+                    b = bulb_b(a, R, r, ys)
+                    if b is None:
+                        continue
+                    t = Turtle(X0, ys, -math.pi / 2)
+                    t.arc(r, math.radians(a)).arc(R, -math.radians(180 + a + b)).arc(r, math.radians(b))
+                    P = t.pts()
+                    if t.y > -6.0:                   # must be back on x0 low in the spur
+                        continue
+                    d, _ = Stree.query(P)
+                    score = d.min()
+                    if best is None or score > best[0] + 1e-3 or (
+                            abs(score - best[0]) < 1e-3 and len(P) < best[2]):
+                        best = (score, (a, R, r, ys, b), len(P))
+    return best
+
+
+def bounds(P, Stree, wide, hw=0.5):
+    nrm = normals(P)
+    if not wide:
+        return P + hw * nrm, P - hw * nrm
+    # widen where the corridor allows (room to avoid an obstacle), keep 0.2 m off walls
+    out = []
+    for side in (1, -1):
+        w = np.empty(len(P))
+        for i, (p, n) in enumerate(zip(P, nrm)):
+            free = 1.2
+            for s in np.arange(0.3, 1.45, 0.05):
+                q = p + side * s * n
+                if Stree.query(q)[0] < 0.2:
+                    free = s - 0.05
+                    break
+            w[i] = np.clip(free - 0.2, hw, 1.2)
+        k = 4                                           # running min, then smooth
+        w = np.array([w[max(0, i - k):i + k + 1].min() for i in range(len(w))])
+        w = np.convolve(np.pad(w, 3, mode='edge'), np.ones(7) / 7, mode='valid')
+        w[0] = w[-1] = hw
+        out.append(P + side * w[:, None] * nrm)
+    return out[0], out[1]
+
+
+# ---------------------------------------------------------------- OSM writer
+class Osm:
+    def __init__(self, T, tt):
+        self.T, self.tt = T, tt
+        self.nid = 0
+        self.nodes, self.ways, self.rels = [], [], []
+
+    def _id(self):
+        self.nid += 1
+        return self.nid
+
+    def node(self, xy):
+        i = self._id()
+        self.nodes.append((i, xy[0], xy[1], floor_z(self.T, self.tt, xy)))
+        return i
+
+    def way(self, ids, tags):
+        i = self._id()
+        self.ways.append((i, ids, tags))
+        return i
+
+    def rel(self, members, tags):
+        i = self._id()
+        self.rels.append((i, members, tags))
+        return i
+
+    def write(self, path):
+        o = ['<?xml version="1.0" encoding="UTF-8"?>', '<osm generator="final/make_lanelet2.py">',
+             '  <MetaInfo format_version="1" map_version="5" validation_version="1"/>']
+        for i, x, y, z in self.nodes:
+            o += [f'  <node id="{i}" lat="" lon="">', f'    <tag k="local_x" v="{x:.4f}"/>',
+                  f'    <tag k="local_y" v="{y:.4f}"/>', f'    <tag k="ele" v="{z:.4f}"/>', '  </node>']
+        for i, ids, tags in self.ways:
+            o.append(f'  <way id="{i}">')
+            o += [f'    <nd ref="{n}"/>' for n in ids]
+            o += [f'    <tag k="{k}" v="{v}"/>' for k, v in tags.items()]
+            o.append('  </way>')
+        for i, mem, tags in self.rels:
+            o.append(f'  <relation id="{i}">')
+            o += [f'    <member type="{t}" role="{r}" ref="{ref}"/>' for t, r, ref in mem]
+            o += [f'    <tag k="{k}" v="{v}"/>' for k, v in tags.items()]
+            o.append('  </relation>')
+        o.append('</osm>')
+        Path(path).write_text('\n'.join(o) + '\n')
+
+
+def main():
+    global BULB, BULB_B
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--plot', help='write an overview PNG here')
+    ap.add_argument('--out', default=str(MAP_DIR / 'lanelet2_map.osm'))
+    args = ap.parse_args()
+
+    S, Stree, T, tt = load_map()
+    score, (a, R, r, ys, b), _ = pick_bulb(Stree)
+    BULB, BULB_B = (a, R, r, ys), b
+    print(f'U-turn: left {a} deg r {r:.2f}, right {180 + a + b:.0f} deg R {R:.2f}, '
+          f'left {b:.0f} deg r {r:.2f}, enters at y {ys:.1f}; closest wall {score:.2f} m')
+
+    L = route(S)
+    osm = Osm(T, tt)
+    prev = None          # (left_end_id, right_end_id, end_xy) of the previous lanelet
+    report = []
+    for name, P, v, ex in L:
+        P = np.asarray(P, float)
+        # drop duplicate consecutive points
+        keep = np.r_[True, np.linalg.norm(np.diff(P, axis=0), axis=1) > 1e-3]
+        P = P[keep]
+        lb, rb = bounds(P, Stree, ex.get('wide', False))
+        ex['_bounds'] = (lb, rb)
+        # consecutive lanelets share their joint nodes, which is what makes them
+        # 'following' in lanelet2; same-place-but-unrelated (corner end vs. the
+        # way out of the spur) gets new nodes because only the previous one is reused
+        reuse = prev is not None and np.linalg.norm(prev[2] - P[0]) < 1e-3
+        lid = [prev[0] if reuse else osm.node(lb[0])] + [osm.node(q) for q in lb[1:]]
+        rid = [prev[1] if reuse else osm.node(rb[0])] + [osm.node(q) for q in rb[1:]]
+        wl = osm.way(lid, {'type': 'line_thin', 'subtype': 'solid'})
+        wr = osm.way(rid, {'type': 'line_thin', 'subtype': 'solid'})
+        # our own centreline: Autoware otherwise rebuilds it from the bounds every
+        # center_line_resolution (5 m), which turns the U-turn into a triangle;
+        # with use_waypoints the route handler follows this one instead
+        wc = osm.way([osm.node(q) for q in P], {'type': 'line_thin', 'subtype': 'dashed'})
+        mem = [('way', 'left', wl), ('way', 'right', wr), ('way', 'centerline', wc)]
+        if 'stop_x' in ex:
+            sx = ex['stop_x']
+            sl = osm.way([osm.node((sx, YP + 0.5)), osm.node((sx, YP - 0.5))], {'type': 'stop_line'})
+            sg = osm.way([osm.node((sx, YP + 0.6)), osm.node((sx, YP + 0.7))],
+                         {'type': 'traffic_sign', 'subtype': 'stop_sign'})
+            reg = osm.rel([('way', 'refers', sg), ('way', 'ref_line', sl)],
+                          {'type': 'regulatory_element', 'subtype': 'traffic_sign'})
+            mem.append(('relation', 'regulatory_element', reg))
+        tags = {'type': 'lanelet', 'subtype': 'road', 'speed_limit': f'{v:g}',
+                'location': 'urban', 'one_way': 'yes'}
+        if 'turn' in ex:
+            tags['turn_direction'] = ex['turn']
+        osm.rel(mem, tags)
+        prev = (lid[-1], rid[-1], P[-1])
+        d, _ = Stree.query(P)
+        k = curvature(P)
+        L_len = np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1))
+        report.append((name, L_len, v, d.min(), 1 / max(k[2:-2].max() if len(k) > 4 else 1e-9, 1e-9),
+                       np.min(np.linalg.norm(lb - rb, axis=1))))
+    osm.write(args.out)
+    print(f'wrote {args.out}')
+    print(f'{"lanelet":22s} {"len m":>6s} {"km/h":>5s} {"wall m":>7s} {"min R":>6s} {"width":>6s}')
+    for name, ln, v, dmin, rmin, wmin in report:
+        print(f'{name:22s} {ln:6.1f} {v:5.1f} {dmin:7.2f} {min(rmin, 99):6.2f} {wmin:6.2f}')
+    if args.plot:
+        plot(S, L, args.plot)
+
+
+def plot(S, L, png):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(14, 16))
+    ax.scatter(S[:, 0], S[:, 1], s=0.3, c='0.4')
+    col = {'1': 'tab:blue', '2': 'tab:red', '3': 'tab:green', '4': 'tab:orange'}
+    for name, P, v, ex in L:
+        P = np.asarray(P, float)
+        lb, rb = ex['_bounds']
+        ax.plot(lb[:, 0], lb[:, 1], ':', c=col[name[0]], lw=0.9)
+        ax.plot(rb[:, 0], rb[:, 1], ':', c=col[name[0]], lw=0.9)
+        ax.plot(P[:, 0], P[:, 1], '-', c=col[name[0]], lw=2)
+        ax.annotate(f'{name} ({v:g})', P[len(P) // 2], fontsize=7)
+    ax.plot([7.6, 7.6], [YP - 0.5, YP + 0.5], 'k-', lw=3)
+    ax.plot([X_BUMP, X_BUMP], [YT - 0.9, YT + 0.9], 'y-', lw=5)
+    ax.plot(15, YL, 'g*', ms=16)
+    ax.plot(X_END, YT, 'r*', ms=16)
+    ax.set_aspect('equal'); ax.grid(True, lw=0.3)
+    ax.set_xlim(-10, 23); ax.set_ylim(-13, 28.5)
+    ax.set_xticks(range(-10, 24)); ax.set_yticks(range(-13, 29)); ax.tick_params(labelsize=7)
+    fig.savefig(png, dpi=70, bbox_inches='tight')
+
+
+if __name__ == '__main__':
+    sys.exit(main())
