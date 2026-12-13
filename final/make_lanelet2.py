@@ -197,8 +197,9 @@ def route(S):
     L.append(('3d corner right', c2, 3.6, {'turn': 'right'}))
     x4 = c2[-1, 0]
     L.append(('4a bump', line((x4, YT), (X_BUMP + 1.3, YT)), 3.6, {}))
-    L.append(('4b fast', line((X_BUMP + 1.3, YT), (15.0, YT)), 7.2, {}))
-    L.append(('4c slow down', line((15.0, YT), (18.0, YT)), 3.6, {}))
+    # fast to the end of the straight: the goal stop itself slows the car down
+    # ("slow down towards the end"); a 3.6 km/h lanelet before it cut the time at 2 m/s
+    L.append(('4b fast', line((X_BUMP + 1.3, YT), (18.0, YT)), 7.2, {}))
     # 5: the way back to the start, no challenge (handout: the side with no lane).
     # Right turn into the right corridor, down its measured middle, right turn
     # into the bottom corridor, ending on 1a's first nodes: the map is a loop
