@@ -13,6 +13,9 @@ map of rosbag2_2026_12_11-16_58_43 (map frame = GLIM frame, metres):
   4 speed     right turn into the top corridor (y ~25.6), speed bump at x ~4.2
               (IMU: two hits at x 4.0 and 4.5), 1 m/s until past it, then 2 m/s
 
+  5 return    (no challenge) right turn at x 18 into the right corridor, back to
+              the start: the map is one loop
+
 Usage:  python3 final/make_lanelet2.py [--plot PNG]     (from the repo root)
 The geometry numbers below were measured on final/map/pointcloud_map.pcd; see
 final/README or the commit message for how.
@@ -101,7 +104,7 @@ YL = -0.3             # segment 1 driving line (south half of the corridor)
 YP = 1.0              # parking line, middle of the parking strip y 0..2
 YT = 25.6             # top corridor centreline
 X_BUMP = 4.2
-X_END = 19.5          # goal of segment 4
+X_END = 17.8          # goal of segment 4: the straight ends at x ~18, the return corner starts there
 
 
 def bulb():
@@ -144,6 +147,21 @@ def left_corridor():
     return np.c_[cs(y), y]
 
 
+XR_BOTTOM = 19.85     # right corridor middle where it meets the bottom corridor
+
+
+def right_corridor(top):
+    """Return lane centreline, heading -y: spline through the measured middles."""
+    from scipy.interpolate import CubicSpline
+    ky = np.array([YL + 1.8, 3.0, 5.0, 8.0, 11.0, 14.0, 17.0, 19.5, 22.0, top[1]])
+    kx = np.array([XR_BOTTOM, 19.85, 19.8, 19.75, 19.5, 19.6, 19.4, 19.05, 19.25, top[0]])
+    cs = CubicSpline(ky, kx, bc_type=((1, 0.0), (1, 0.0)))
+    y = np.linspace(top[1], YL + 1.8, int((top[1] - YL - 1.8) / 0.25) + 1)
+    P = np.c_[cs(y), y]
+    P[0] = top
+    return P
+
+
 BULB = None
 BULB_B = None
 
@@ -174,8 +192,18 @@ def route(S):
     L.append(('3d corner right', c2, 3.6, {'turn': 'right'}))
     x4 = c2[-1, 0]
     L.append(('4a bump', line((x4, YT), (X_BUMP + 1.3, YT)), 3.6, {}))
-    L.append(('4b fast', line((X_BUMP + 1.3, YT), (X_END - 4.0, YT)), 7.2, {}))
-    L.append(('4c slow down', line((X_END - 4.0, YT), (X_END + 1.5, YT)), 3.6, {}))
+    L.append(('4b fast', line((X_BUMP + 1.3, YT), (15.0, YT)), 7.2, {}))
+    L.append(('4c slow down', line((15.0, YT), (18.0, YT)), 3.6, {}))
+    # 5: the way back to the start, no challenge (handout: the side with no lane).
+    # Right turn into the right corridor, down its measured middle, right turn
+    # into the bottom corridor, ending on 1a's first nodes: the map is a loop
+    c5 = Turtle(18.0, YT, 0.0).arc(1.4, -math.pi / 2).pts()
+    L.append(('5a corner right', c5, 3.6, {'turn': 'right'}))
+    L.append(('5b right corridor', right_corridor(c5[-1]), 3.6, {}))
+    r5 = 1.8
+    c6 = Turtle(XR_BOTTOM, YL + r5, -math.pi / 2).arc(r5, -math.pi / 2).pts()
+    L.append(('5c corner right', c6, 3.6, {'turn': 'right'}))
+    L.append(('5d to start', line(c6[-1], (16.5, YL)), 3.6, {}))
     return L
 
 
@@ -347,6 +375,13 @@ def main():
         L_len = np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1))
         report.append((name, L_len, v, d.min(), 1 / max(k[2:-2].max() if len(k) > 4 else 1e-9, 1e-9),
                        np.min(np.linalg.norm(lb - rb, axis=1))))
+    # close the loop: 5d's end points become 1a's start points
+    first_l, first_r = osm.ways[0][1], osm.ways[1][1]
+    for wi, (i, ids, tags) in enumerate(osm.ways):
+        if ids and ids[-1] == prev[0]:
+            ids[-1] = first_l[0]
+        if ids and ids[-1] == prev[1]:
+            ids[-1] = first_r[0]
     osm.write(args.out)
     print(f'wrote {args.out}')
     print(f'{"lanelet":22s} {"len m":>6s} {"km/h":>5s} {"wall m":>7s} {"min R":>6s} {"width":>6s}')
@@ -362,7 +397,7 @@ def plot(S, L, png):
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(14, 16))
     ax.scatter(S[:, 0], S[:, 1], s=0.3, c='0.4')
-    col = {'1': 'tab:blue', '2': 'tab:red', '3': 'tab:green', '4': 'tab:orange'}
+    col = {'1': 'tab:blue', '2': 'tab:red', '3': 'tab:green', '4': 'tab:orange', '5': 'tab:purple'}
     for name, P, v, ex in L:
         P = np.asarray(P, float)
         lb, rb = ex['_bounds']

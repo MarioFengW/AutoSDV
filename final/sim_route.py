@@ -45,7 +45,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--map', default='final/map')
     ap.add_argument('--start', nargs=3, type=float, default=[15.0, -0.3, math.pi])
-    ap.add_argument('--goal', nargs=3, type=float, default=[19.5, 25.6, 0.0])
+    ap.add_argument('--goal', nargs=3, type=float, default=[17.8, 25.6, 0.0])
     ap.add_argument('--speed-kmh', type=float, default=7.2)
     ap.add_argument('--timeout', type=float, default=600.0)
     ap.add_argument('--rviz', action='store_true')
