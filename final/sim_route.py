@@ -95,6 +95,18 @@ def drive(a, run, stack):
                              lambda m: traj.__setitem__('generator', m), 1)
     node.create_subscription(Trajectory, '/planning/scenario_planning/lane_driving/trajectory',
                              lambda m: traj.__setitem__('lane_driving', m), 1)
+    # every stage between the avoidance module and the controller, to see which one
+    # shortens a shift: behavior path (avoidance output) -> behavior velocity ->
+    # path optimizer -> motion velocity planner -> final
+    from autoware_internal_planning_msgs.msg import PathWithLaneId
+    from autoware_planning_msgs.msg import Path
+    lp = '/planning/scenario_planning/lane_driving/'
+    for key, typ, topic in [
+            ('1_behavior_path', PathWithLaneId, lp + 'behavior_planning/path_with_lane_id'),
+            ('2_behavior_velocity', Path, lp + 'behavior_planning/path'),
+            ('3_path_optimizer', Trajectory, lp + 'motion_planning/path_optimizer/trajectory'),
+            ('4_path_smoother', Trajectory, lp + 'motion_planning/path_smoother/path')]:
+        node.create_subscription(typ, topic, lambda m, k=key: traj.__setitem__(k, m), 1)
 
     def dump_traj(tag):
         for k, m in traj.items():
@@ -103,9 +115,17 @@ def drive(a, run, stack):
             with open(run / f'traj_{tag}_{k}.csv', 'w') as g:
                 g.write('x,y,yaw,v\n')
                 for q in m.points:
+                    q = getattr(q, 'point', q)       # PathPointWithLaneId wraps a PathPoint
                     o = q.pose.orientation
                     yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
                     g.write(f'{q.pose.position.x:.3f},{q.pose.position.y:.3f},{yaw:.3f},{q.longitudinal_velocity_mps:.3f}\n')
+            lb, rb = getattr(m, 'left_bound', None), getattr(m, 'right_bound', None)
+            if lb:
+                with open(run / f'bounds_{tag}_{k}.csv', 'w') as g:
+                    g.write('side,x,y\n')
+                    for side, B in (('L', lb), ('R', rb)):
+                        for q in B:
+                            g.write(f'{side},{q.x:.3f},{q.y:.3f}\n')
     from tier4_simulation_msgs.msg import DummyObject
     from autoware_perception_msgs.msg import ObjectClassification, Shape
     obj_pub = node.create_publisher(DummyObject, '/simulation/dummy_perception_publisher/object_info', 10)
