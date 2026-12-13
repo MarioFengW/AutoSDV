@@ -9,7 +9,7 @@ map of rosbag2_2026_12_11-16_58_43 (map frame = GLIM frame, metres):
   2 U-turn    left turn into the elevator spur (x -5.7..-4.0), U-turn inside the
               4 x 4 m room in front of the elevators (around (-5.6, -10)), back up
               the spur; start and end of the segment at the same place
-  3 obstacle  north along x ~ -5..-6, y 0..23.6 (widest at y 11-14)
+  3 obstacle  north along x ~ -5..-6, y 0..23.6 (widest at y 11.5-13.5, x ~-5.1)
   4 speed     right turn into the top corridor (y ~25.6), speed bump at x ~4.2
               (IMU: two hits at x 4.0 and 4.5), 1 m/s until past it, then 2 m/s
 
@@ -138,13 +138,18 @@ def bulb_b(a, R, r, ys):
 
 
 def left_corridor():
-    """Segment 3 centreline: clamped spline through the measured free-space middles."""
+    """Segment 3 centreline: clamped spline through the measured free-space middles.
+
+    y 11.5-13 runs away from the west wall into the wide part of the corridor
+    (free x -6.6..-2.6), where the lane is widest: the place for the obstacle.
+    Returns the polyline and the cut indices (one lanelet)."""
     from scipy.interpolate import CubicSpline
-    ky = np.array([Y_SPUR, 1.5, 4.0, 7.0, 9.5, 12.5, 15.5, 17.75, 20.5, 23.6])
-    kx = np.array([X0, -5.02, -4.95, -5.12, -5.62, -5.75, -5.95, -6.15, -6.05, -5.95])
+    ky = np.array([Y_SPUR, 1.5, 4.0, 7.0, 9.5, 11.5, 13.0, 17.75, 20.5, 23.6])
+    kx = np.array([X0, -5.02, -4.95, -5.12, -5.6, -5.1, -5.1, -6.15, -6.05, -5.95])
     cs = CubicSpline(ky, kx, bc_type=((1, 0.0), (1, 0.0)))
     y = np.linspace(Y_SPUR, 23.6, int((23.6 - Y_SPUR) / 0.25) + 1)
-    return np.c_[cs(y), y]
+    P = np.c_[cs(y), y]
+    return P, [0, len(P) - 1]
 
 
 XR_BOTTOM = 19.85     # right corridor middle where it meets the bottom corridor
@@ -184,9 +189,9 @@ def route(S):
     b[-1, 0] = X0
     L.append(('2b U-turn', b, 3.6, {'turn': 'right'}))
     L.append(('2c spur out', line(b[-1], (X0, YL - rc)), 3.6, {}))
-    lc = left_corridor()
+    lc, idx = left_corridor()
     lc[0] = (X0, YL - rc)
-    L.append(('3 obstacle corridor', lc, 3.6, {'wide': True}))
+    L.append(('3 obstacle corridor', lc, 3.6, {'wide': True, 'split_at': idx}))
     rc2 = YT - 23.6
     c2 = Turtle(lc[-1, 0], 23.6, math.pi / 2).arc(rc2, -math.pi / 2).pts()
     L.append(('3d corner right', c2, 3.6, {'turn': 'right'}))
@@ -205,6 +210,28 @@ def route(S):
     L.append(('5c corner right', c6, 3.6, {'turn': 'right'}))
     L.append(('5d to start', line(c6[-1], (16.5, YL)), 3.6, {}))
     return L
+
+
+CHORD_TOL = 0.04       # m: Autoware's chord centreline may leave ours by this much
+
+
+def split_points(P):
+    """Indices cutting P into pieces each within CHORD_TOL of its own chord."""
+    cuts, i0 = [0], 0
+    while i0 < len(P) - 1:
+        j = i0 + 1
+        while j + 1 < len(P):
+            a, b = P[i0], P[j + 1]
+            d = b - a
+            L = np.linalg.norm(d)
+            seg = P[i0:j + 2]
+            dev = np.abs(np.cross(d, seg - a)) / max(L, 1e-9)
+            if dev.max() > CHORD_TOL or L > 4.5:
+                break
+            j += 1
+        cuts.append(j)
+        i0 = j
+    return cuts
 
 
 # ---------------------------------------------------------------- map data
@@ -269,8 +296,12 @@ def bounds(P, Stree, wide, hw=0.5):
         w = np.array([w[max(0, i - k):i + k + 1].min() for i in range(len(w))])
         w = np.convolve(np.pad(w, 3, mode='edge'), np.ones(7) / 7, mode='valid')
         w[0] = w[-1] = hw
-        out.append(P + side * w[:, None] * nrm)
-    return out[0], out[1]
+        out.append(w)
+    # symmetric: Autoware takes the lane middle between the bounds as the centre the
+    # avoidance module shifts from; widening one side only moved that middle off our
+    # centreline and the avoidance path came out 0.17 m off a box on the centreline
+    w = np.minimum(out[0], out[1])
+    return P + w[:, None] * nrm, P - w[:, None] * nrm
 
 
 # ---------------------------------------------------------------- OSM writer
@@ -349,32 +380,41 @@ def main():
         reuse = prev is not None and np.linalg.norm(prev[2] - P[0]) < 1e-3
         lid = [prev[0] if reuse else osm.node(lb[0])] + [osm.node(q) for q in lb[1:]]
         rid = [prev[1] if reuse else osm.node(rb[0])] + [osm.node(q) for q in rb[1:]]
-        wl = osm.way(lid, {'type': 'line_thin', 'subtype': 'solid'})
-        wr = osm.way(rid, {'type': 'line_thin', 'subtype': 'solid'})
-        # our own centreline: Autoware otherwise rebuilds it from the bounds every
-        # center_line_resolution (5 m), which turns the U-turn into a triangle;
-        # with use_waypoints the route handler follows this one instead
-        wc = osm.way([osm.node(q) for q in P], {'type': 'line_thin', 'subtype': 'dashed'})
-        mem = [('way', 'left', wl), ('way', 'right', wr), ('way', 'centerline', wc)]
-        if 'stop_x' in ex:
-            sx = ex['stop_x']
-            sl = osm.way([osm.node((sx, YP + 0.5)), osm.node((sx, YP - 0.5))], {'type': 'stop_line'})
-            sg = osm.way([osm.node((sx, YP + 0.6)), osm.node((sx, YP + 0.7))],
-                         {'type': 'traffic_sign', 'subtype': 'stop_sign'})
-            reg = osm.rel([('way', 'refers', sg), ('way', 'ref_line', sl)],
-                          {'type': 'regulatory_element', 'subtype': 'traffic_sign'})
-            mem.append(('relation', 'regulatory_element', reg))
         tags = {'type': 'lanelet', 'subtype': 'road', 'speed_limit': f'{v:g}',
                 'location': 'urban', 'one_way': 'yes'}
         if 'turn' in ex:
             tags['turn_direction'] = ex['turn']
-        osm.rel(mem, tags)
+        # Autoware rebuilds each lanelet's centreline from its bounds every
+        # center_line_resolution (5 m): on a curve that is a chord (the U-turn became a
+        # triangle and the validator stopped the car). Our own centreline (a
+        # 'centerline' member, read as waypoints) fixes that, but the path then follows
+        # it even when the avoidance module shifts: the car stopped at the box. So every
+        # lanelet carries it except the obstacle corridor, which is gentle enough for
+        # 5 m chords. (Cutting curves into short lanelets instead broke the U-turn spur.)
+        cuts = ex.get('split_at', [0, len(P) - 1])
+        for c0, c1 in zip(cuts[:-1], cuts[1:]):
+            wl = osm.way(lid[c0:c1 + 1], {'type': 'line_thin', 'subtype': 'solid'})
+            wr = osm.way(rid[c0:c1 + 1], {'type': 'line_thin', 'subtype': 'solid'})
+            mem = [('way', 'left', wl), ('way', 'right', wr)]
+            if not ex.get('wide'):
+                wc = osm.way([osm.node(q) for q in P], {'type': 'line_thin', 'subtype': 'dashed'})
+                mem.append(('way', 'centerline', wc))
+            if 'stop_x' in ex and min(P[c0, 0], P[c1, 0]) <= ex['stop_x'] <= max(P[c0, 0], P[c1, 0]):
+                sx = ex['stop_x']
+                sl = osm.way([osm.node((sx, YP + 0.5)), osm.node((sx, YP - 0.5))], {'type': 'stop_line'})
+                sg = osm.way([osm.node((sx, YP + 0.6)), osm.node((sx, YP + 0.7))],
+                             {'type': 'traffic_sign', 'subtype': 'stop_sign'})
+                reg = osm.rel([('way', 'refers', sg), ('way', 'ref_line', sl)],
+                              {'type': 'regulatory_element', 'subtype': 'traffic_sign'})
+                mem.append(('relation', 'regulatory_element', reg))
+            osm.rel(mem, dict(tags))
+        ex['_pieces'] = len(cuts) - 1
         prev = (lid[-1], rid[-1], P[-1])
         d, _ = Stree.query(P)
         k = curvature(P)
         L_len = np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1))
         report.append((name, L_len, v, d.min(), 1 / max(k[2:-2].max() if len(k) > 4 else 1e-9, 1e-9),
-                       np.min(np.linalg.norm(lb - rb, axis=1))))
+                       np.min(np.linalg.norm(lb - rb, axis=1)), ex['_pieces']))
     # close the loop: 5d's end points become 1a's start points
     first_l, first_r = osm.ways[0][1], osm.ways[1][1]
     for wi, (i, ids, tags) in enumerate(osm.ways):
@@ -384,9 +424,9 @@ def main():
             ids[-1] = first_r[0]
     osm.write(args.out)
     print(f'wrote {args.out}')
-    print(f'{"lanelet":22s} {"len m":>6s} {"km/h":>5s} {"wall m":>7s} {"min R":>6s} {"width":>6s}')
-    for name, ln, v, dmin, rmin, wmin in report:
-        print(f'{name:22s} {ln:6.1f} {v:5.1f} {dmin:7.2f} {min(rmin, 99):6.2f} {wmin:6.2f}')
+    print(f'{"lanelet":22s} {"len m":>6s} {"km/h":>5s} {"wall m":>7s} {"min R":>6s} {"width":>6s} {"pieces":>6s}')
+    for name, ln, v, dmin, rmin, wmin, npc in report:
+        print(f'{name:22s} {ln:6.1f} {v:5.1f} {dmin:7.2f} {min(rmin, 99):6.2f} {wmin:6.2f} {npc:6d}')
     if args.plot:
         plot(S, L, args.plot)
 

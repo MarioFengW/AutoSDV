@@ -49,6 +49,10 @@ def main():
     ap.add_argument('--speed-kmh', type=float, default=7.2)
     ap.add_argument('--timeout', type=float, default=600.0)
     ap.add_argument('--rviz', action='store_true')
+    ap.add_argument('--obstacle', nargs='+', type=float, metavar='X Y [SIZE]',
+                    help='a dummy box (default 0.3 m) placed once the route is set')
+    ap.add_argument('--remove-after', type=float, metavar='S',
+                    help='take the box away after the car has stood still S s near it')
     ap.add_argument('--web-addr', default='127.0.0.1:8096')
     a = ap.parse_args()
 
@@ -94,12 +98,99 @@ def drive(a, run, stack):
 
     def dump_traj(tag):
         for k, m in traj.items():
+            if not hasattr(m, 'points'):
+                continue
             with open(run / f'traj_{tag}_{k}.csv', 'w') as g:
                 g.write('x,y,yaw,v\n')
                 for q in m.points:
                     o = q.pose.orientation
                     yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
                     g.write(f'{q.pose.position.x:.3f},{q.pose.position.y:.3f},{yaw:.3f},{q.longitudinal_velocity_mps:.3f}\n')
+    from tier4_simulation_msgs.msg import DummyObject
+    from autoware_perception_msgs.msg import ObjectClassification, Shape
+    obj_pub = node.create_publisher(DummyObject, '/simulation/dummy_perception_publisher/object_info', 10)
+    # rc_sim runs dummy perception with use_object_recognition false: it publishes the
+    # box's points only, and nothing publishes /perception/object_recognition/objects, so
+    # the planner never sees it. Stand in for perception + tracking + prediction: the box
+    # as a static, perfectly known object at 10 Hz while it is there
+    from autoware_perception_msgs.msg import PredictedObject, PredictedObjects
+    pred_pub = node.create_publisher(PredictedObjects, '/perception/object_recognition/objects', 10)
+    box = {'on': False}
+
+    def publish_objects():
+        out = PredictedObjects()
+        out.header.frame_id = 'map'
+        if api.odom is None:
+            return
+        out.header.stamp = api.odom.header.stamp      # simulated time, as the planners run on
+        if box['on']:
+            size = a.obstacle[2] if len(a.obstacle) > 2 else 0.3
+            o = PredictedObject()
+            o.object_id.uuid = list(b'final-obstacle-1')
+            o.existence_probability = 1.0
+            c = ObjectClassification(); c.label = ObjectClassification.UNKNOWN; c.probability = 1.0
+            o.classification = [c]
+            ps = o.kinematics.initial_pose_with_covariance.pose
+            ps.position.x, ps.position.y = a.obstacle[0], a.obstacle[1]
+            ps.position.z = api.odom.pose.pose.position.z + size / 2
+            ps.orientation.w = 1.0
+            o.shape.type = Shape.BOUNDING_BOX
+            o.shape.dimensions.x = o.shape.dimensions.y = o.shape.dimensions.z = size
+            # a stationary object still needs a predicted path (the motion velocity
+            # planner otherwise logs 'Failed to calculate the predicted object pose')
+            from autoware_perception_msgs.msg import PredictedPath
+            path = PredictedPath(); path.confidence = 1.0
+            path.time_step.sec, path.time_step.nanosec = 0, 500_000_000
+            path.path = [ps] * 20
+            o.kinematics.predicted_paths = [path]
+            out.objects.append(o)
+        pred_pub.publish(out)
+    if a.obstacle:
+        node.create_timer(0.1, publish_objects)
+
+    def obstacle(action):
+        m = DummyObject()
+        m.header.frame_id = 'map'
+        m.header.stamp = node.get_clock().now().to_msg()
+        m.id.uuid = list(b'final-obstacle-1')
+        ox, oy = a.obstacle[0], a.obstacle[1]
+        size = a.obstacle[2] if len(a.obstacle) > 2 else 0.3
+        m.initial_state.pose_covariance.pose.position.x = ox
+        m.initial_state.pose_covariance.pose.position.y = oy
+        m.initial_state.pose_covariance.pose.position.z = api.odom.pose.pose.position.z + size / 2
+        m.initial_state.pose_covariance.pose.orientation.w = 1.0
+        c = ObjectClassification(); c.label = ObjectClassification.UNKNOWN; c.probability = 1.0
+        m.classification = c
+        m.shape.type = Shape.BOUNDING_BOX
+        m.shape.dimensions.x = m.shape.dimensions.y = m.shape.dimensions.z = size
+        m.max_velocity = m.min_velocity = 0.0
+        m.action = action
+        obj_pub.publish(m)
+    from autoware_adapi_v1_msgs.msg import SteeringFactorArray, VelocityFactorArray
+    factors = {}
+
+    def on_factors(kind, m):
+        for f in m.factors:
+            key = (kind, f.behavior, f.status)
+            if key not in factors:
+                factors[key] = True
+                p = api.pose()
+                where = f' car at ({p[0]:.1f}, {p[1]:.1f})' if p else ''
+                say(f'{kind}: {f.behavior} status {f.status}{where} {getattr(f, "detail", "")}')
+    from visualization_msgs.msg import MarkerArray
+    seen_txt = set()
+
+    def on_markers(m):
+        for k in m.markers:
+            if k.text and (k.ns, k.text) not in seen_txt and len(seen_txt) < 60:
+                seen_txt.add((k.ns, k.text))
+                say(f'avoidance debug [{k.ns}] {k.text!r} at ({k.pose.position.x:.1f}, {k.pose.position.y:.1f})')
+    node.create_subscription(MarkerArray, '/planning/scenario_planning/lane_driving/behavior_planning/'
+                             'behavior_path_planner/debug/static_obstacle_avoidance', on_markers, 10)
+    node.create_subscription(VelocityFactorArray, '/api/planning/velocity_factors',
+                             lambda m: on_factors('velocity', m), 10)
+    node.create_subscription(SteeringFactorArray, '/api/planning/steering_factors',
+                             lambda m: on_factors('steering', m), 10)
     t0 = time.monotonic()
     say = lambda s: print(f'{time.monotonic() - t0:6.1f} s  {s}', flush=True)  # noqa: E731
     died = lambda: stack.poll() is not None  # noqa: E731
@@ -113,6 +204,11 @@ def drive(a, run, stack):
     say(f'route: {"set" if ok else "refused: " + msg}')
     if not ok:
         return 3
+    if a.obstacle:
+        for _ in range(3):
+            obstacle(DummyObject.ADD); api.spin(0.3)
+        box['on'] = True
+        say(f'obstacle {a.obstacle} placed')
     if not api.wait_for(lambda: api.op is not None and api.op.is_autonomous_mode_available, 60.0, died):
         say('autonomous mode never became available'); return 4
     ok, msg = api.engage()
@@ -123,6 +219,7 @@ def drive(a, run, stack):
     deadline = time.monotonic() + a.timeout
     last_move, last_xy, seg, t_sim0 = None, None, None, None
     stops = []          # (t_start, t_end, x, y)
+    closest, removed = None, False
     while not api.arrived():
         api.spin(0.05)
         api.keep_engaged()
@@ -133,6 +230,18 @@ def drive(a, run, stack):
         t_sim0 = t if t_sim0 is None else t_sim0
         v = api.odom.twist.twist.linear.x
         w.writerow([f'{t - t_sim0:.2f}', f'{p[0]:.3f}', f'{p[1]:.3f}', f'{p[2]:.3f}', f'{v:.3f}', int(api.autonomous())])
+        if a.obstacle:
+            d = math.hypot(p[0] - a.obstacle[0], p[1] - a.obstacle[1])
+            for mark in (5.0, 3.0, 1.5):
+                if d < mark and f'dump{mark}' not in traj:
+                    traj[f'dump{mark}'] = True
+                    dump_traj(f'at{mark:g}m')
+            if closest is None or d < closest[0]:
+                closest = (d, p[0], p[1])
+            if (a.remove_after and not removed and stops and stops[-1][1] is None
+                    and d < 6.0 and t - t_sim0 - stops[-1][0] > a.remove_after):
+                obstacle(DummyObject.DELETE); box['on'] = False; removed = True
+                say(f'obstacle removed after {a.remove_after:g} s stopped, {d:.2f} m from it')
         s = seg_of(p[0], p[1])
         if s != seg:
             say(f'segment {s} at ({p[0]:.1f}, {p[1]:.1f})'); seg = s
@@ -146,11 +255,15 @@ def drive(a, run, stack):
         if last_xy is None or math.hypot(p[0] - last_xy[0], p[1] - last_xy[1]) > 0.3:
             last_xy, last_move = p, t
         if t - last_move > 30.0:
+            if closest:
+                say(f'closest to the obstacle centre: {closest[0]:.2f} m')
             say(f'STUCK 30 s at ({p[0]:.2f}, {p[1]:.2f})'); dump_traj('stuck'); f.close(); return 5
         if died():
             say('the stack died'); f.close(); return 6
         if time.monotonic() > deadline:
             say('TIMEOUT'); f.close(); return 7
+    if closest:
+        say(f'closest to the obstacle centre: {closest[0]:.2f} m at ({closest[1]:.2f}, {closest[2]:.2f})')
     p = api.pose()
     say(f'ARRIVED at ({p[0]:.2f}, {p[1]:.2f}), {math.hypot(p[0] - a.goal[0], p[1] - a.goal[1]):.2f} m from the goal')
     f.close()
