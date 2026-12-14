@@ -4,8 +4,9 @@
 The route follows the handout (Final challenge, slides 4-8), mirrored onto our
 map of rosbag2_2026_12_11-16_58_43 (map frame = GLIM frame, metres):
 
-  1 parking   start (15, 0) heading -x; slight right turn into the parking strip
-              (y 0..2), stop line inside it, slight left turn back out
+  1 parking   start (15, 0) heading -x; slight right turn into the first parking
+              recess behind the corridor wall line (x 5.2..12, y ~2.1), stop line
+              inside it, slight left turn back out
   2 U-turn    left turn into the elevator spur (x -5.7..-4.0), U-turn inside the
               4 x 4 m room in front of the elevators (around (-5.6, -10)), back up
               the spur; start and end of the segment at the same place
@@ -101,7 +102,13 @@ def normals(P):
 X0 = -4.85            # spur centreline, shared by the way in and the way out
 Y_SPUR = -2.1         # spur entrance: start and end of segment 2
 YL = -0.3             # segment 1 driving line (south half of the corridor)
-YP = 1.0              # parking line, middle of the parking strip y 0..2
+STOP_X = 8.3          # parking stop line, inside the first recess (x 5.2..12)
+
+
+def bay_y(x):
+    """Middle of the parking recess: the corridor wall line (the red line on the
+    team's map, y 1.4 at x 4.2, slope 0.06) plus 0.44 m. The recess is 0.85 m deep."""
+    return 1.4 + (x - 4.2) * 0.06 + 0.44
 YT = 25.6             # top corridor centreline
 X_BUMP = 4.2
 X_END = 17.8          # goal of segment 4: the straight ends at x ~18, the return corner starts there
@@ -174,10 +181,11 @@ BULB_B = None
 def route(S):
     """Ordered lanelets: (name, centreline, speed km/h, extra)."""
     L = []
-    L.append(('1a approach', line((16.5, YL), (13.5, YL)), 3.6, {}))
-    L.append(('1b into parking', shift((13.5, YL), (9.5, YP), 0), 2.5, {}))
-    L.append(('1c parking', line((9.5, YP), (7.0, YP)), 2.5, {'stop_x': 7.6}))
-    L.append(('1d out of parking', shift((7.0, YP), (3.0, YL), 0), 2.5, {}))
+    # the curve starts 0.8 m ahead of the start pose: from 0.2 m the car once never left it
+    L.append(('1a approach', line((16.5, YL), (14.2, YL)), 3.6, {}))
+    L.append(('1b into parking', shift((14.2, YL), (9.6, bay_y(9.6)), 0), 2.5, {}))
+    L.append(('1c parking', line((9.6, bay_y(9.6)), (8.0, bay_y(8.0))), 2.5, {'stop_x': STOP_X}))
+    L.append(('1d out of parking', shift((8.0, bay_y(8.0)), (3.0, YL), 0), 2.5, {}))
     rc = 1.8
     L.append(('1e to corner', line((3.0, YL), (X0 + rc, YL)), 3.6, {}))
     c1 = Turtle(X0 + rc, YL, math.pi).arc(rc, math.pi / 2).pts()
@@ -402,8 +410,8 @@ def main():
                 mem.append(('way', 'centerline', wc))
             if 'stop_x' in ex and min(P[c0, 0], P[c1, 0]) <= ex['stop_x'] <= max(P[c0, 0], P[c1, 0]):
                 sx = ex['stop_x']
-                sl = osm.way([osm.node((sx, YP + 0.5)), osm.node((sx, YP - 0.5))], {'type': 'stop_line'})
-                sg = osm.way([osm.node((sx, YP + 0.6)), osm.node((sx, YP + 0.7))],
+                sl = osm.way([osm.node((sx, bay_y(sx) + 0.5)), osm.node((sx, bay_y(sx) - 0.5))], {'type': 'stop_line'})
+                sg = osm.way([osm.node((sx, bay_y(sx) + 0.6)), osm.node((sx, bay_y(sx) + 0.7))],
                              {'type': 'traffic_sign', 'subtype': 'stop_sign'})
                 reg = osm.rel([('way', 'refers', sg), ('way', 'ref_line', sl)],
                               {'type': 'regulatory_element', 'subtype': 'traffic_sign'})
@@ -446,7 +454,8 @@ def plot(S, L, png):
         ax.plot(rb[:, 0], rb[:, 1], ':', c=col[name[0]], lw=0.9)
         ax.plot(P[:, 0], P[:, 1], '-', c=col[name[0]], lw=2)
         ax.annotate(f'{name} ({v:g})', P[len(P) // 2], fontsize=7)
-    ax.plot([7.6, 7.6], [YP - 0.5, YP + 0.5], 'k-', lw=3)
+    ax.plot([STOP_X, STOP_X], [bay_y(STOP_X) - 0.5, bay_y(STOP_X) + 0.5], 'k-', lw=3)
+    ax.plot([-3.2, 12.3], [bay_y(-3.2) - 0.44, bay_y(12.3) - 0.44], 'r-', lw=1)
     ax.plot([X_BUMP, X_BUMP], [YT - 0.9, YT + 0.9], 'y-', lw=5)
     ax.plot(15, YL, 'g*', ms=16)
     ax.plot(X_END, YT, 'r*', ms=16)

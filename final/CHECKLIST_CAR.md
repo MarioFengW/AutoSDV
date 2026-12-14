@@ -86,11 +86,13 @@ For each one, note OK or FAIL, what you saw, and the bag name.
   **where** it happened and **by how much**.
 
 ### T2: Parking (`goal.py 1 --init`)
-- The car slows to ~0.7 m/s, turns slightly right, and **stops for about 3 s**.
-  It should stop about 6.7 m after the start and about 1.3 m to the right of
-  its approach line. Then it leaves with a slight left turn.
-- Mark on the floor where it stopped: that is where the TA's parking box goes,
-  inside the y 0-2 strip, not including the pillar.
+- The car slows to ~0.7 m/s, turns right **into the first recess** behind the
+  corridor wall line, and **stops for about 3 s**. It should stop about 6 m
+  after the start and about 2.4 m to the right of its approach line, fully
+  inside the recess (the recess is ~0.85 m deep, so about 25 cm to each
+  side). Then it leaves with a left turn, before the pillar.
+- Watch the clearance to the recess wall and to the pillar.
+- Mark on the floor where it stopped.
 
 ### T3: Obstacle (`goal.py 3 --init`)
 1. **First without the box:** mark the line the car drives between ~11.5 and

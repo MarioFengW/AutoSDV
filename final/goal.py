@@ -19,7 +19,7 @@ from autosdv_lab3.route import AdApi, Leg
 W, S, N, E = math.pi, -math.pi / 2, math.pi / 2, 0.0
 #            start pose (x, y, yaw)    goal pose (x, y, yaw)
 SEGMENTS = {
-    '1':    ((15.0, -0.3, W),     (-1.5, -0.3, W)),      # parking stop line at x 7.6
+    '1':    ((15.0, -0.3, W),     (-1.5, -0.3, W)),      # parking stop line at x 8.3, in the recess
     '2':    ((-4.85, -3.0, S),    (-4.85, -3.0, N)),     # spur, same place both ways
     '3':    ((-4.85, -1.0, N),    (-5.95, 22.0, N)),     # box at y 11.5-13.5
     '4':    ((-3.0, 25.6, E),     (17.8, 25.6, E)),      # bump x ~4.2

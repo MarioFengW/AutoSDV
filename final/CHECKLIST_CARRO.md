@@ -90,12 +90,13 @@ Anota en cada una: OK o FALLA, qué viste y el nombre del bag.
   **cuánto** se abrió.
 
 ### P2: Parking (`goal.py 1 --init`)
-- Debe frenar a ~0.7 m/s, girar un poco a la derecha y **detenerse ~3 s**.
-  Con el eje trasero en x ≈ 8.3, eso es ~6.7 m después del inicio y ~1.3 m a
-  la derecha de la línea por la que venía. Luego sale con un giro a la
-  izquierda.
-- Marca en el piso dónde quedó el carro: ahí va la caja de parking del TA,
-  dentro de la franja y 0–2 y sin incluir el pilar.
+- Debe frenar a ~0.7 m/s, girar a la derecha y **meterse en el primer hueco**
+  detrás de la línea de pared del pasillo, y **detenerse ~3 s**. Debe parar a
+  ~6 m del inicio y ~2.4 m a la derecha de la línea por la que venía, del todo
+  dentro del hueco (mide ~0.85 m de fondo: quedan ~25 cm a cada lado). Luego
+  sale con un giro a la izquierda, antes del pilar.
+- Vigila la distancia a la pared del hueco y al pilar.
+- Marca en el piso dónde quedó.
 
 ### P3: Obstáculo (`goal.py 3 --init`)
 1. **Primero sin caja:** marca en el piso la línea por la que pasa el carro
