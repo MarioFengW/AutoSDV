@@ -367,7 +367,12 @@ def main():
     args = ap.parse_args()
 
     S, Stree, T, tt = load_map()
-    score, (a, R, r, ys, b), _ = pick_bulb(Stree)
+    # U-turn fixed by hand: turn in deeper in the room and be straight again before the
+    # entrance; the car hit the doorway with the searched shape, still turning there
+    a, R, r, ys = 35, 1.2, 1.0, -9.0
+    b = bulb_b(a, R, r, ys)
+    score = Stree.query(Turtle(X0, ys, -math.pi / 2).arc(r, math.radians(a))
+                        .arc(R, -math.radians(180 + a + b)).arc(r, math.radians(b)).pts())[0].min()
     BULB, BULB_B = (a, R, r, ys), b
     print(f'U-turn: left {a} deg r {r:.2f}, right {180 + a + b:.0f} deg R {R:.2f}, '
           f'left {b:.0f} deg r {r:.2f}, enters at y {ys:.1f}; closest wall {score:.2f} m')
