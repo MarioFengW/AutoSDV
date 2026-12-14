@@ -43,6 +43,9 @@ grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   
 
 ## 2. Start and localize
 
+Shortcuts: `just final launch` = `MAP=final/map lab3/run.sh`, `just final goal 2 --init`
+= `python3 final/goal.py 2 --init`, `just final record` = `lab3/record_lap.sh`.
+
 - **Terminal 1:** `MAP=final/map lab3/run.sh`
 - **Place the car** at the start of the segment you are testing, facing the
   direction in the table below.

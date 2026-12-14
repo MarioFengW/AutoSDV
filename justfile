@@ -40,6 +40,8 @@ mod coach 'just/coach.just'
 mod arbiter 'just/arbiter.just'
 # Car A's digital twin on Isaac Sim (roadmap 15)
 mod twin 'just/twin.just'
+# Final project (team 3, corridor navigation): launch on final/map, segment routes, sim
+mod final 'just/final.just'
 
 # ============================================================================
 # Core Commands
