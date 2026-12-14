@@ -33,7 +33,7 @@ Verifica, sin arrancar nada, que se carguen nuestros parámetros:
 
 ```bash
 play_launch dump -o tmp/dump.yaml launch autosdv_launch autosdv.launch.yaml \
-    vehicle_id:=car_c planning_profile:=rc map_path:=$PWD/final/map
+    vehicle_id:=car_b planning_profile:=rc map_path:=$PWD/final/map
 grep -c "planning_rc/stop_line.param.yaml" tmp/dump.yaml          # >= 1
 grep -c "planning_rc/static_obstacle_avoidance.param.yaml" tmp/dump.yaml   # >= 1
 grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 7.2
@@ -41,7 +41,7 @@ grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   
 
 ## 2. Arrancar y localizar
 
-Atajos: `just final launch` = `MAP=final/map lab3/run.sh`, `just final goal 2 --init`
+Atajos: `just final launch car_b` (or `car_c`: the car you are on) = `VEHICLE=car_b MAP=final/map lab3/run.sh`, `just final goal 2 --init`
 = `python3 final/goal.py 2 --init`, `just final record` = `lab3/record_lap.sh`.
 
 Terminal 1:

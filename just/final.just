@@ -1,7 +1,7 @@
 # Final project (team 3, Option 2, corridor navigation) on car C: the stack on the
 # final map, one route per challenge segment, the recording, the simulator.
 #
-#   just final launch                 the full stack on final/map (lab3/run.sh settings)
+#   just final launch car_b           the full stack on final/map (lab3/run.sh settings)
 #   just final goal 2 --init          route for one segment (1 parking, 2 uturn,
 #                                     3 obstacle, 4 speed, full, home); never engages
 #   just final record                 record a run (second terminal; Ctrl-C here first)
@@ -17,10 +17,12 @@ set working-directory := '..'
 default:
     @just --list final
 
-#   just final launch
-# The full stack on the final map, car C (lab3/run.sh with MAP=final/map)
-launch:
-    MAP=final/map lab3/run.sh
+#   just final launch car_b
+# The full stack on the final map, on the car named: car_b or car_c (no default)
+launch VEHICLE_ID:
+    #!/usr/bin/env bash
+    case "{{ VEHICLE_ID }}" in car_a|car_b|car_c) ;; *) echo "usage: just final launch car_a|car_b|car_c" >&2; exit 2 ;; esac
+    VEHICLE={{ VEHICLE_ID }} MAP=final/map exec lab3/run.sh
 
 #   just final goal 2 --init
 # Set the route of one segment on the running stack; press Auto yourself

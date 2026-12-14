@@ -35,7 +35,7 @@ Check, without starting anything, that our parameters are loaded:
 
 ```bash
 play_launch dump -o tmp/dump.yaml launch autosdv_launch autosdv.launch.yaml \
-    vehicle_id:=car_c planning_profile:=rc map_path:=$PWD/final/map
+    vehicle_id:=car_b planning_profile:=rc map_path:=$PWD/final/map
 grep -c "planning_rc/stop_line.param.yaml" tmp/dump.yaml                  # >= 1
 grep -c "planning_rc/static_obstacle_avoidance.param.yaml" tmp/dump.yaml  # >= 1
 grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 7.2
@@ -43,10 +43,10 @@ grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   
 
 ## 2. Start and localize
 
-Shortcuts: `just final launch` = `MAP=final/map lab3/run.sh`, `just final goal 2 --init`
+Shortcuts: `just final launch car_b` (or `car_c`: the car you are on) = `VEHICLE=car_b MAP=final/map lab3/run.sh`, `just final goal 2 --init`
 = `python3 final/goal.py 2 --init`, `just final record` = `lab3/record_lap.sh`.
 
-- **Terminal 1:** `MAP=final/map lab3/run.sh`
+- **Terminal 1:** `just final launch car_b` (the car you are on)
 - **Place the car** at the start of the segment you are testing, facing the
   direction in the table below.
 - **Terminal 2:** `source scripts/env.sh`, then
