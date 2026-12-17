@@ -12,7 +12,7 @@ map of rosbag2_2026_12_11-16_58_43 (map frame = GLIM frame, metres):
               the spur; start and end of the segment at the same place
   3 obstacle  north along x ~ -5..-6, y 0..23.6 (widest at y 11.5-13.5, x ~-5.1)
   4 speed     right turn into the top corridor (y ~25.6), speed bump at x ~4.2
-              (IMU: two hits at x 4.0 and 4.5), 1 m/s until past it, then 2 m/s
+              (IMU: two hits at x 4.0 and 4.5), 1 m/s until past it, then 2.78 m/s (10 km/h)
 
   5 return    (no challenge) right turn at x 18 into the right corridor, back to
               the start: the map is one loop
@@ -206,8 +206,8 @@ def route(S):
     x4 = c2[-1, 0]
     L.append(('4a bump', line((x4, YT), (X_BUMP + 1.3, YT)), 3.6, {}))
     # fast to the end of the straight: the goal stop itself slows the car down
-    # ("slow down towards the end"); a 3.6 km/h lanelet before it cut the time at 2 m/s
-    L.append(('4b fast', line((X_BUMP + 1.3, YT), (18.0, YT)), 7.2, {}))
+    # ("slow down towards the end"); a 3.6 km/h lanelet before it cut the time at speed
+    L.append(('4b fast', line((X_BUMP + 1.3, YT), (18.0, YT)), 10.0, {}))
     # 5: the way back to the start, no challenge (handout: the side with no lane).
     # Right turn into the right corridor, down its measured middle, right turn
     # into the bottom corridor, ending on 1a's first nodes: the map is a loop

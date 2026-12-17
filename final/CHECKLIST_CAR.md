@@ -38,7 +38,7 @@ play_launch dump -o tmp/dump.yaml launch autosdv_launch autosdv.launch.yaml \
     vehicle_id:=car_b planning_profile:=rc map_path:=$PWD/final/map
 grep -c "planning_rc/stop_line.param.yaml" tmp/dump.yaml                  # >= 1
 grep -c "planning_rc/static_obstacle_avoidance.param.yaml" tmp/dump.yaml  # >= 1
-grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 7.2
+grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 10
 ```
 
 ## 2. Start and localize
@@ -106,13 +106,13 @@ For each one, note OK or FAIL, what you saw, and the bag name.
 ### T4: Speed (`goal.py 4 --init`)
 - First run at low speed: set `max_speed_kmh: 3.6` in
   `src/planning/autosdv_speed_limit/config/speed_limit.yaml` (it applies by
-  itself within about 1 s). If that run is fine, set it back to **7.2** and
+  itself within about 1 s). If that run is fine, set it back to **10** and
   repeat.
 - The car should:
   - cross the bump (~x 4.2, ~7 m after the corner) at ~1 m/s;
-  - accelerate to 2 m/s after the bump;
+  - accelerate to 10 km/h (2.78 m/s) after the bump;
   - brake and stop at x 17.8, just before the entrance to the right corridor.
-- I check from the bag that it holds close to 2 m/s for at least 1 s.
+- I check from the bag that it holds at least 2.5 m/s for at least 1 s.
 
 ### T5: Full run (`goal.py full --init`), recording
 - Segments 1 -> 2 -> 3 -> 4 without touching the car; the only intervention is
@@ -128,4 +128,4 @@ For each one, note OK or FAIL, what you saw, and the bag name.
   spot and in front of the box.
 
 With that we adjust whatever fails: the U-turn radius, the parking stop point,
-the stopping distance before the box, and the time at 2 m/s.
+the stopping distance before the box, and the time at 2.78 m/s.

@@ -36,7 +36,7 @@ play_launch dump -o tmp/dump.yaml launch autosdv_launch autosdv.launch.yaml \
     vehicle_id:=car_b planning_profile:=rc map_path:=$PWD/final/map
 grep -c "planning_rc/stop_line.param.yaml" tmp/dump.yaml          # >= 1
 grep -c "planning_rc/static_obstacle_avoidance.param.yaml" tmp/dump.yaml   # >= 1
-grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 7.2
+grep "max_speed_kmh" src/planning/autosdv_speed_limit/config/speed_limit.yaml   # 10
 ```
 
 ## 2. Arrancar y localizar
@@ -110,12 +110,12 @@ Anota en cada una: OK o FALLA, qué viste y el nombre del bag.
 ### P4: Velocidad (`goal.py 4 --init`)
 - Primera vez a velocidad baja: pon `max_speed_kmh: 3.6` en
   `src/planning/autosdv_speed_limit/config/speed_limit.yaml` (se aplica solo,
-  en ~1 s). Si todo va bien, vuelve a **7.2** y repite.
+  en ~1 s). Si todo va bien, vuelve a **10** y repite.
 - Debe:
   - pasar el tope (~x 4.2, ~7 m después de la esquina) a ~1 m/s;
-  - acelerar a 2 m/s después del tope;
+  - acelerar a 10 km/h (2.78 m/s) después del tope;
   - frenar hasta parar en x 17.8, justo antes de la entrada al pasillo derecho.
-- Que se mantenga ≥ 1 s cerca de 2 m/s lo mido yo en el bag.
+- Que se mantenga ≥ 1 s a 2.5 m/s o más lo mido yo en el bag.
 
 ### P5: Vuelta completa (`goal.py full --init`), grabando
 - 1 → 2 → 3 → 4 sin tocar el carro (solo quitar la caja en el segmento 3).
@@ -129,4 +129,4 @@ Anota en cada una: OK o FALLA, qué viste y el nombre del bag.
 - Fotos o video del U-turn y de dónde se detuvo en parking y ante la caja.
 
 Con eso ajusto lo que falle: radio del U-turn, punto de parada del parking,
-distancia ante la caja y tiempo a 2 m/s.
+distancia ante la caja y tiempo a 2.78 m/s.
