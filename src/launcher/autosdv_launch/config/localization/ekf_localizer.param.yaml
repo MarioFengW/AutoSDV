@@ -34,7 +34,12 @@
       # Twist (velocity) measurement configuration
       # The selected twist estimator provides continuous high-rate velocity
       # tracking; by default gyro_odom, or eagleye with that preset
-      twist_additional_delay: 0.0
+      # The ZED gyro in this twist reaches the EKF ~0.15 s after its own time
+      # (gyro arrives 107 ms late; EKF yaw rate lagged the IMU 150 ms). At 0.0
+      # the EKF yaw fell ~10 deg behind leaving the final-project U-turn and NDT
+      # diverged; 0.15 kept NVTL >= 1.48 there in a closed-loop replay of
+      # lab3/bags/rosbag2_2026_12_17-11_19_09 (0.11 was not enough).
+      twist_additional_delay: 0.15
 
       # Minimal smoothing for twist (the twist source is already smooth)
       twist_smoothing_steps: 2
