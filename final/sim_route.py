@@ -2,7 +2,7 @@
 """Drive the final route once in the RC simulator and log what the car did.
 
     python3 final/sim_route.py [--map final/map] [--start X Y YAW] [--goal X Y YAW]
-                               [--speed-kmh 10] [--timeout 600] [--rviz]
+                               [--speed-kmh 12] [--timeout 600] [--rviz]
 
 Same stack as lab3_sim_lap (autosdv_rc_sim, planning_profile:=rc, the AD API), but
 for a route that is not a loop: one start, one goal. Writes tmp/final_sim/<time>/
@@ -67,7 +67,7 @@ def main():
     ap.add_argument('--map', default='final/map')
     ap.add_argument('--start', nargs=3, type=float, default=[15.0, -0.3, math.pi])
     ap.add_argument('--goal', nargs=3, type=float, default=[17.8, 25.6, 0.0])
-    ap.add_argument('--speed-kmh', type=float, default=10.0)
+    ap.add_argument('--speed-kmh', type=float, default=12.0)
     ap.add_argument('--timeout', type=float, default=600.0)
     ap.add_argument('--rviz', action='store_true')
     ap.add_argument('--obstacle', nargs='+', type=float, metavar='X Y [SIZE]',

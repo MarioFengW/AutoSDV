@@ -119,9 +119,10 @@ def test_run_meta_records_the_segment_limits(tmp_path):
     assert meta['speed_limits'] and set(meta['speed_limits'].values()) == {'10'}
 
 
-def test_overall_limit_ceiling_is_the_lanelet_maximum():
-    """autosdv_speed_limit's 10 km/h ceiling is Lab 3's lanelet maximum, and its 3 km/h
-    default lies below it."""
+def test_overall_limit_ceiling_is_not_below_the_lanelet_maximum():
+    """Lab 3's lanelet maximum is 10 km/h; autosdv_speed_limit's ceiling (12, the final
+    project) does not lie below it, and its 3 km/h default lies below both."""
     from autosdv_speed_limit import speed_limit
-    from autosdv_lab3 import fixtures
-    assert speed_limit.DEFAULT_KMH < fixtures.SPEED_LIMIT_KMH == speed_limit.MAX_KMH
+    from autosdv_lab3 import fixtures, lanelet_speed
+    assert fixtures.SPEED_LIMIT_KMH == lanelet_speed.MAX_KMH == 10.0
+    assert speed_limit.DEFAULT_KMH < lanelet_speed.MAX_KMH <= speed_limit.MAX_KMH

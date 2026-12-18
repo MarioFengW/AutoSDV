@@ -1,0 +1,29 @@
+# planning_profile:=rc copy of autoware_launch config/planning/scenario_planning/common/common.param.yaml
+# (Autoware 1.5.0); only the values marked "upstream" differ. The RC simulator passes its own
+# (autosdv_rc_sim config/common.param.yaml) and does not read this one.
+#
+# Final project (team 3): segment 4 must pass 3 m/s on the 13 m from the speed bump to the goal.
+# At 1.0 m/s^2 and 1.0 m/s^3 the car took 7.7 m to go from 1 to 2.78 m/s (bag
+# rosbag2_2026_12_18-16_15_57, renamed rosbag2_team3_2.86; x 6.5 -> 14.1) and began to brake
+# there for the goal. Both sides are raised: acceleration 1.5, and braking -1.5 (what the
+# ESC's regeneration gives, autosdv_rc_sim's track.py), which plans every stop -- the parking
+# line, the box, the goal -- 1.5x harder. RC simulator with these values and 12 km/h:
+# peak 3.02 m/s, bump at 1.04 m/s, parking, box and goal (0.05 m) as before; at -1.0 braking
+# the peak was 2.85.
+/**:
+  ros__parameters:
+    max_vel: 4.17           # max velocity limit [m/s]
+
+    # constraints param for normal driving
+    normal:
+      min_acc: -1.5         # min deceleration [m/ss] (upstream -1.0)
+      max_acc: 1.5          # max acceleration [m/ss] (upstream 1.0)
+      min_jerk: -1.5        # min jerk [m/sss] (upstream -1.0)
+      max_jerk: 2.0         # max jerk [m/sss] (upstream 1.0)
+
+    # constraints to be observed
+    limit:
+      min_acc: -2.5         # min deceleration limit [m/ss]
+      max_acc: 1.5          # max acceleration limit [m/ss] (upstream 1.0; not below normal's)
+      min_jerk: -2.0        # min jerk limit [m/sss] (upstream -1.5; not above normal's)
+      max_jerk: 2.0         # max jerk limit [m/sss] (upstream 1.5; not below normal's)

@@ -1,4 +1,4 @@
-"""The overall speed limit: 3 km/h from the shipped config file, at most 10."""
+"""The overall speed limit: 3 km/h from the shipped config file, at most 12."""
 
 from pathlib import Path
 
@@ -15,11 +15,12 @@ def test_shipped_config_is_3_kmh():
 
 
 def test_default_is_below_the_maximum():
-    assert speed_limit.MAX_KMH == 10.0
+    assert speed_limit.MAX_KMH == 12.0
     assert speed_limit.DEFAULT_KMH < speed_limit.MAX_KMH
 
 
 @pytest.mark.parametrize('text, kmh', [('max_speed_kmh: 5\n', 5.0), ('max_speed_kmh: 10.0\n', 10.0),
+                                       ('max_speed_kmh: 12\n', 12.0),
                                        ('max_speed_kmh: 0.5\n', 0.5)])
 def test_reads_a_valid_limit(tmp_path, text, kmh):
     p = tmp_path / 'speed_limit.yaml'
@@ -27,7 +28,7 @@ def test_reads_a_valid_limit(tmp_path, text, kmh):
     assert speed_limit.read_config(str(p)) == (kmh, None)
 
 
-@pytest.mark.parametrize('text, why', [('max_speed_kmh: 12\n', 'above the 10 km/h maximum'),
+@pytest.mark.parametrize('text, why', [('max_speed_kmh: 13\n', 'above the 12 km/h maximum'),
                                        ('max_speed_kmh: 0\n', 'not above 0'),
                                        ('max_speed_kmh: fast\n', 'not a number'),
                                        ('speed: 5\n', 'no max_speed_kmh'),
@@ -57,7 +58,7 @@ def test_message_carries_the_limit_in_mps():
     assert msg.sender == 'autosdv_speed_limit'
 
 
-@pytest.mark.parametrize('mps, kmh', [(5 / 3.6, 5.0), (1.0, 3.6), (20.0, 10.0), (0.0, None),
+@pytest.mark.parametrize('mps, kmh', [(5 / 3.6, 5.0), (1.0, 3.6), (20.0, 12.0), (0.0, None),
                                       (-1.0, None)])
 def test_adopts_another_senders_limit_clamped(mps, kmh):
     assert speed_limit.adopted_kmh(mps) == kmh

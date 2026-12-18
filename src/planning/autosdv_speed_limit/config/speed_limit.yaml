@@ -3,11 +3,13 @@
 # it at another file).
 #
 # Lab 3: start at 3. Raise it once the car laps reliably: edit this number and save; the stack
-# applies it within a second, no restart. At most 10 (Lab 3's lanelet maximum); a value
-# above 10 or not above 0 is refused and the previous limit kept.
+# applies it within a second, no restart. At most 12 (Lab 3's lanelets: at most 10); a value
+# above 12 or not above 0 is refused and the previous limit kept.
 #
 # On each lanelet the car drives at no more than the lower of this limit and the
 # lanelet's own speed_limit (set in Vector Map Builder).
-# Final project (team 3): 10 = the 2.78 m/s peak of segment 4 (the challenge allows 3 m/s);
-# the lanelets set 3.6 elsewhere.
-max_speed_kmh: 10
+# Final project (team 3): 12 = 3.33 m/s, segment 4's lanelet; segment 4 must pass 3 m/s
+# (at 10 the car peaked at 2.78-2.86, bags rosbag2_2026_12_18-15_34_22 and rosbag2_team3_2.86).
+# The car lags the plan, so the plan has to ask for more than 3: 12 gave a 3.02 m/s peak in the
+# RC simulator. The lanelets set 3.6 elsewhere.
+max_speed_kmh: 12

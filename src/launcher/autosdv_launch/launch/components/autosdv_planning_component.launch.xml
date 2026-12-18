@@ -4,7 +4,8 @@
        (Autoware 1.5.0). autoware.launch.xml exposes no argument for these files and /opt
        is never patched, so AutoSDV composes planning itself. Two changes from upstream:
 
-         common_param_path   an argument (the RC simulator raises the speed caps with it)
+         common_param_path   an argument (the RC simulator raises the speed caps with it);
+                             rc defaults it to config/planning_rc/common.param.yaml
          planning_profile    stock (default): upstream's files, unchanged.
                              rc: config/planning_rc/ for the files the RC car needs
                              changed, and no start planner module (README.md there
@@ -13,7 +14,7 @@
 
        Re-diff against upstream after an Autoware upgrade. -->
   <arg name="planning_profile" default="stock" description="stock or rc (config/planning_rc/)"/>
-  <arg name="common_param_path" default="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/common.param.yaml"/>
+  <arg name="common_param_path" default="$(eval &quot;'$(find-pkg-share autosdv_launch)/config/planning_rc/common.param.yaml' if '$(var planning_profile)' == 'rc' else '$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/common.param.yaml'&quot;)"/>
   <!-- upstream declares this in autoware.launch.xml and the component inherits it by scope -->
   <arg name="pointcloud_container_name" default="pointcloud_container"/>
   <!-- NOTE: optional parameters are written here -->

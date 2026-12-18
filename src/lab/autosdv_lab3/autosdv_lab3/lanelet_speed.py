@@ -24,7 +24,7 @@ import sys
 from typing import Dict, List, Optional, Tuple
 
 from autosdv_lab3 import mapdir
-from autosdv_speed_limit.speed_limit import MAX_KMH
+MAX_KMH = 10.0    # Lab 3's lanelet maximum; autosdv_speed_limit's own ceiling may lie above it
 
 TAG = 'speed_limit'
 normalized_osm = mapdir.normalized_osm
