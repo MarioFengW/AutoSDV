@@ -14,6 +14,7 @@ import argparse
 import csv
 import math
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -32,6 +33,25 @@ SEGMENTS = [  # name, test(x, y): where each segment is on our map (checked in t
     ('3 obstacle', lambda x, y: x <= -3.0),
     ('1 parking', lambda x, y: True),
 ]
+
+
+OBJECTS_TOPIC = '/perception/object_recognition/objects'
+EMPTY_OBJECTS = 'autoware_dummy_perception_publisher/empty_objects_publisher'
+
+
+def stop_empty_objects(stack, node, api, topic, timeout=20.0):
+    """Stop the stock empty_objects_publisher of this run's own stack (the session
+    main() started) and return how many publishers the topic has once it is gone."""
+    pids = subprocess.run(['pgrep', '-s', str(stack.pid), '-f', EMPTY_OBJECTS],
+                          capture_output=True, text=True).stdout.split()
+    for pid in pids:
+        os.kill(int(pid), signal.SIGTERM)
+    deadline = time.monotonic() + timeout
+    n = node.count_publishers(topic)
+    while n > 1 and time.monotonic() < deadline:
+        api.spin(0.2)
+        n = node.count_publishers(topic)
+    return n
 
 
 def seg_of(x, y):
@@ -130,11 +150,14 @@ def drive(a, run, stack):
     from autoware_perception_msgs.msg import ObjectClassification, Shape
     obj_pub = node.create_publisher(DummyObject, '/simulation/dummy_perception_publisher/object_info', 10)
     # rc_sim runs dummy perception with use_object_recognition false: it publishes the
-    # box's points only, and nothing publishes /perception/object_recognition/objects, so
-    # the planner never sees it. Stand in for perception + tracking + prediction: the box
-    # as a static, perfectly known object at 10 Hz while it is there
+    # box's points only, and the stock simulator launch puts an empty_objects_publisher on
+    # /perception/object_recognition/objects in place of perception, so the planner never
+    # sees the box. Stand in for perception + tracking + prediction: the box as a static,
+    # perfectly known object at 10 Hz while it is there (an empty list otherwise), and stop
+    # that empty publisher (stop_empty_objects below); with both on the topic the box
+    # flickered 1/0 every ~50 ms, and the car crept through it or swerved round it
     from autoware_perception_msgs.msg import PredictedObject, PredictedObjects
-    pred_pub = node.create_publisher(PredictedObjects, '/perception/object_recognition/objects', 10)
+    pred_pub = node.create_publisher(PredictedObjects, OBJECTS_TOPIC, 10)
     box = {'on': False}
 
     def publish_objects():
@@ -225,6 +248,11 @@ def drive(a, run, stack):
     if not ok:
         return 3
     if a.obstacle:
+        n = stop_empty_objects(stack, node, api, OBJECTS_TOPIC)
+        if n != 1:
+            say(f'{OBJECTS_TOPIC} has {n} publishers, not only this one: the box would flicker')
+            return 8
+        say(f'empty_objects_publisher stopped; {OBJECTS_TOPIC} is published here only')
         for _ in range(3):
             obstacle(DummyObject.ADD); api.spin(0.3)
         box['on'] = True
