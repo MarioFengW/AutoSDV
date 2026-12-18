@@ -3336,6 +3336,11 @@
     <tag k="local_y" v="25.6000"/>
     <tag k="ele" v="0.1398"/>
   </node>
+  <node id="1849" lat="" lon="">
+    <tag k="local_x" v="4.7539"/>
+    <tag k="local_y" v="25.6000"/>
+    <tag k="ele" v="0.1398"/>
+  </node>
   <node id="1011" lat="" lon="">
     <tag k="local_x" v="5.0026"/>
     <tag k="local_y" v="25.6000"/>
@@ -3345,11 +3350,6 @@
     <tag k="local_x" v="5.2513"/>
     <tag k="local_y" v="25.6000"/>
     <tag k="ele" v="0.1426"/>
-  </node>
-  <node id="1013" lat="" lon="">
-    <tag k="local_x" v="5.5000"/>
-    <tag k="local_y" v="25.6000"/>
-    <tag k="ele" v="0.1435"/>
   </node>
   <node id="1016" lat="" lon="">
     <tag k="local_x" v="5.7500"/>
@@ -8452,9 +8452,6 @@
     <nd ref="929"/>
     <nd ref="930"/>
     <nd ref="931"/>
-    <nd ref="932"/>
-    <nd ref="933"/>
-    <nd ref="934"/>
     <tag k="type" v="line_thin"/>
     <tag k="subtype" v="solid"/>
   </way>
@@ -8495,9 +8492,6 @@
     <nd ref="967"/>
     <nd ref="968"/>
     <nd ref="969"/>
-    <nd ref="970"/>
-    <nd ref="971"/>
-    <nd ref="972"/>
     <tag k="type" v="line_thin"/>
     <tag k="subtype" v="solid"/>
   </way>
@@ -8538,13 +8532,13 @@
     <nd ref="1008"/>
     <nd ref="1009"/>
     <nd ref="1010"/>
-    <nd ref="1011"/>
-    <nd ref="1012"/>
-    <nd ref="1013"/>
     <tag k="type" v="line_thin"/>
     <tag k="subtype" v="dashed"/>
   </way>
   <way id="1116">
+    <nd ref="931"/>
+    <nd ref="932"/>
+    <nd ref="933"/>
     <nd ref="934"/>
     <nd ref="1016"/>
     <nd ref="1017"/>
@@ -8600,6 +8594,9 @@
     <tag k="subtype" v="solid"/>
   </way>
   <way id="1117">
+    <nd ref="969"/>
+    <nd ref="970"/>
+    <nd ref="971"/>
     <nd ref="972"/>
     <nd ref="1066"/>
     <nd ref="1067"/>
@@ -8655,6 +8652,9 @@
     <tag k="subtype" v="solid"/>
   </way>
   <way id="1169">
+    <nd ref="1849"/>
+    <nd ref="1011"/>
+    <nd ref="1012"/>
     <nd ref="1118"/>
     <nd ref="1119"/>
     <nd ref="1120"/>

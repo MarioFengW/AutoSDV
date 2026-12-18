@@ -111,6 +111,12 @@ def bay_y(x):
     return 1.4 + (x - 4.2) * 0.06 + 0.44
 YT = 25.6             # top corridor centreline
 X_BUMP = 4.2
+# where the slow lanelet ends: the rear axle (base_link) has cleared the bump. The car's IMU
+# pitch spikes as each axle crosses it, front at base_link x 4.21-4.35 and rear at 4.51-4.72
+# (bags rosbag2_2026_12_18-15_34_22 and -16_15_57), so in the localized frame the bump sits
+# nearer x 4.6 than 4.2. Was X_BUMP + 1.3 = 5.5, which held 1 m/s about 2.5 s past the bump;
+# 4.75: the old 4a has nodes at x 4.754, where the map edit put the boundary, moving no point
+X_BUMP_CLEAR = 4.75
 X_END = 17.8          # goal of segment 4: the straight ends at x ~18, the return corner starts there
 
 
@@ -204,10 +210,10 @@ def route(S):
     c2 = Turtle(lc[-1, 0], 23.6, math.pi / 2).arc(rc2, -math.pi / 2).pts()
     L.append(('3d corner right', c2, 3.6, {'turn': 'right'}))
     x4 = c2[-1, 0]
-    L.append(('4a bump', line((x4, YT), (X_BUMP + 1.3, YT)), 3.6, {}))
+    L.append(('4a bump', line((x4, YT), (X_BUMP_CLEAR, YT)), 3.6, {}))
     # fast to the end of the straight: the goal stop itself slows the car down
     # ("slow down towards the end"); a 3.6 km/h lanelet before it cut the time at speed
-    L.append(('4b fast', line((X_BUMP + 1.3, YT), (18.0, YT)), 10.0, {}))
+    L.append(('4b fast', line((X_BUMP_CLEAR, YT), (18.0, YT)), 10.0, {}))
     # 5: the way back to the start, no challenge (handout: the side with no lane).
     # Right turn into the right corridor, down its measured middle, right turn
     # into the bottom corridor, ending on 1a's first nodes: the map is a loop
