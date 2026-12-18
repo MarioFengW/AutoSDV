@@ -29,3 +29,4 @@
 /diagnostics_graph/status
 /system/fail_safe/mrm_state
 /control/vehicle_cmd_gate/is_stopped
+/perception/object_recognition/objects

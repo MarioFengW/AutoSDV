@@ -57,6 +57,8 @@ RUN_EXTRA = [
     '/diagnostics_graph/status',
     '/system/fail_safe/mrm_state',
     '/control/vehicle_cmd_gate/is_stopped',
+    # the objects the planners stop or avoid for: where perception put the box
+    '/perception/object_recognition/objects',
 ]
 
 
