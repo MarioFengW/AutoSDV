@@ -35,6 +35,7 @@ SEGMENTS = [  # name, test(x, y): where each segment is on our map (checked in t
 ]
 
 
+SIM_DOMAIN = 61             # the simulator's own ROS domain; the car's stack is on 0
 OBJECTS_TOPIC = '/perception/object_recognition/objects'
 EMPTY_OBJECTS = 'autoware_dummy_perception_publisher/empty_objects_publisher'
 
@@ -74,7 +75,19 @@ def main():
     ap.add_argument('--remove-after', type=float, metavar='S',
                     help='take the box away after the car has stood still S s near it')
     ap.add_argument('--web-addr', default='127.0.0.1:8096')
+    ap.add_argument('--domain', type=int, default=SIM_DOMAIN,
+                    help=f'ROS_DOMAIN_ID for the simulator (default {SIM_DOMAIN}, or $ROS_DOMAIN_ID if it is set '
+                         'and not 0); never the car\'s 0')
     a = ap.parse_args()
+    # the car's stack runs on domain 0: a simulator there answers the car's AD API and
+    # publishes /tf and the pose beside it (2026-12-18, the car stack up: the sim's
+    # initialize went unanswered and the route went to the car). Its own domain, always
+    env = os.environ.get('ROS_DOMAIN_ID', '0')
+    domain = int(env) if env not in ('', '0') and a.domain == SIM_DOMAIN else a.domain
+    if domain == 0:
+        sys.exit('sim_route: refusing ROS_DOMAIN_ID 0, the car\'s; pass --domain N')
+    os.environ['ROS_DOMAIN_ID'] = str(domain)
+    print(f'ROS_DOMAIN_ID {domain}')
 
     run = ROOT / 'tmp' / 'final_sim' / time.strftime('%Y%m%d_%H%M%S')
     track = run / 'map'
