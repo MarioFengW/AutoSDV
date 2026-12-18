@@ -49,6 +49,14 @@ RUN_EXTRA = [
     '/api/planning/steering_factors',
     '/map/pointcloud_map',                # the team's map, for the scan-to-map grade
     '/localization/util/downsample/pointcloud',  # NDT's own input: the scan-to-map measure
+    # why an MRM fired: the diagnostics, the graph that turns them into a mode's
+    # availability (status needs the latched struct to be read), the MRM state
+    # behind the API's, and whether the gate is holding the car
+    '/diagnostics',
+    '/diagnostics_graph/struct',
+    '/diagnostics_graph/status',
+    '/system/fail_safe/mrm_state',
+    '/control/vehicle_cmd_gate/is_stopped',
 ]
 
 

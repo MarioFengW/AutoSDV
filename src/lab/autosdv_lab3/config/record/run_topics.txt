@@ -24,3 +24,8 @@
 /api/planning/steering_factors
 /map/pointcloud_map
 /localization/util/downsample/pointcloud
+/diagnostics
+/diagnostics_graph/struct
+/diagnostics_graph/status
+/system/fail_safe/mrm_state
+/control/vehicle_cmd_gate/is_stopped
